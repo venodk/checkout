@@ -1,42 +1,46 @@
 package com.checkout.payment.gateway.service;
 
+import com.checkout.payment.gateway.exception.AcquiringBankUnavailableException;
 import com.checkout.payment.gateway.model.AcquiringBankRequest;
 import com.checkout.payment.gateway.model.AcquiringBankResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 @Service
 public class AcquiringBankClientImpl implements AcquiringBankClient {
 
-  private static final Logger LOG = LoggerFactory.getLogger(AcquiringBankClientImpl.class);
-  private final RestTemplate bankClient;
-  private final String url;
+    private static final Logger LOG = LoggerFactory.getLogger(AcquiringBankClientImpl.class);
+    private final WebClient webClient;
 
-  AcquiringBankClientImpl(RestTemplate template, @Value("${bank.payment.url}") String url) {
-    this.bankClient = template;
-    this.url = url;
-  }
+    public AcquiringBankClientImpl(@Qualifier("bankWebClient") WebClient webClient) {
+        this.webClient = webClient;
+    }
 
-  @Override
-  public AcquiringBankResponse processPayment(AcquiringBankRequest request) {
-    ResponseEntity<AcquiringBankResponse> bankResponse = null;
-    try {
-      bankResponse = bankClient.postForEntity(url, request, AcquiringBankResponse.class);
-    } catch (Exception ex) {
-      LOG.error("Bank call failed with error: {}", ex.getMessage());
+    @Override
+    public Mono<AcquiringBankResponse> processPayment(AcquiringBankRequest request) {
+        return webClient.post()
+                .uri("/payments") // Assuming the endpoint is /payments at the bank
+                .bodyValue(request)
+                .retrieve()
+                .onStatus(status -> status.equals(HttpStatus.SERVICE_UNAVAILABLE),
+                        clientResponse -> Mono.error(new AcquiringBankUnavailableException("Acquiring bank returned 503")))
+                .bodyToMono(AcquiringBankResponse.class)
+                .doOnError(e -> LOG.error("Bank call failed with error: {}", e.getMessage()))
+                .onErrorResume(e -> {
+                    // For any error (including our custom 503 exception), treat as declined
+                    if (e instanceof AcquiringBankUnavailableException) {
+                        return Mono.error(e); // Re-throw the custom exception to be handled by the service
+                    }
+                    return Mono.just(AcquiringBankResponse.builder()
+                            .authorized(false)
+                            .authorizationCode(null)
+                            .build());
+                });
     }
-    if (bankResponse == null ||
-        bankResponse.getBody() == null ||
-        !bankResponse.getStatusCode().is2xxSuccessful()) {
-      return AcquiringBankResponse.builder()
-          .authorized(false)
-          .authorizationCode(null)
-          .build();
-    }
-    return bankResponse.getBody();
-  }
 }

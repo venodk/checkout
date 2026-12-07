@@ -2,12 +2,11 @@ package com.checkout.payment.gateway.service;
 
 import com.checkout.payment.gateway.model.PaymentRequest;
 import com.checkout.payment.gateway.model.PaymentResponse;
-
-import java.util.Optional;
+import reactor.core.publisher.Mono;
 
 public interface PaymentService {
 
-    PaymentResponse processPayment(PaymentRequest paymentRequest);
+    Mono<PaymentResponse> processPayment(PaymentRequest paymentRequest);
 
-    PaymentResponse getPayment(String paymentId);
+    Mono<PaymentResponse> getPayment(String paymentId);
 }

@@ -6,6 +6,7 @@ import com.checkout.payment.gateway.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/payment")
@@ -18,13 +19,14 @@ public class PaymentController {
     }
 
     @PostMapping
-    public ResponseEntity<PaymentResponse> processPayment(@Valid @RequestBody PaymentRequest paymentRequest) {
-        PaymentResponse paymentResponse = paymentService.processPayment(paymentRequest);
-        return ResponseEntity.ok(paymentResponse);
+    public Mono<ResponseEntity<PaymentResponse>> processPayment(@Valid @RequestBody PaymentRequest paymentRequest) {
+        return paymentService.processPayment(paymentRequest)
+                .map(ResponseEntity::ok);
     }
 
     @GetMapping("/{paymentId}")
-    public ResponseEntity<PaymentResponse> getPayment(@PathVariable String paymentId) {
-        return ResponseEntity.ok(paymentService.getPayment(paymentId));
+    public Mono<ResponseEntity<PaymentResponse>> getPayment(@PathVariable String paymentId) {
+        return paymentService.getPayment(paymentId)
+                .map(ResponseEntity::ok);
     }
 }

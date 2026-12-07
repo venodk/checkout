@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.beans.Transient;
 import java.time.LocalDateTime;
 
 @Data
@@ -25,4 +26,12 @@ public class PaymentDetails {
     private String authorizationCode;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    // A transient field to hold the bank's response during the reactive chain
+    private transient AcquiringBankResponse bankResponse;
+
+    @Transient
+    public AcquiringBankResponse getBankResponse() {
+        return bankResponse;
+    }
 }

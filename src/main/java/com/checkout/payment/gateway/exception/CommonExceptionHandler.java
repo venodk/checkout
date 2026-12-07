@@ -43,8 +43,15 @@ public class CommonExceptionHandler {
     return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
   }
 
+  @ExceptionHandler(AcquiringBankUnavailableException.class)
+  public ResponseEntity<ErrorResponse> handleBankUnavailable(AcquiringBankUnavailableException ex) {
+      LOG.error("AcquiringBankUnavailableException happened", ex);
+      ErrorResponse errorResponse = new ErrorResponse(PaymentStatus.DECLINED, "Acquiring bank is currently unavailable");
+      return new ResponseEntity<>(errorResponse, HttpStatus.SERVICE_UNAVAILABLE);
+  }
+
   // Generic exception handler for other issues
-  @ExceptionHandler({Exception.class, AcquiringBankException.class})
+  @ExceptionHandler(Exception.class)
   public ResponseEntity<ErrorResponse> handleAllExceptions(Exception ex) {
     LOG.error("Exception happened", ex);
     return new ResponseEntity<>(new ErrorResponse(PaymentStatus.REJECTED, ex.getMessage()), HttpStatus.INTERNAL_SERVER_ERROR);
